@@ -99,10 +99,8 @@ async def _cost_sums(
     hass: HomeAssistant, meter: str, expect: int, meter_type: str = "electricity"
 ) -> list[float]:
     stat_id = cost_statistic_id_for_meter(meter, meter_type)
-    rows: list = []
-    for _ in range(50):
-        await hass.async_block_till_done()
-        await get_instance(hass).async_block_till_done()
+
+    async def _read() -> list:
         data = await get_instance(hass).async_add_executor_job(
             statistics_during_period,
             hass,
@@ -113,10 +111,22 @@ async def _cost_sums(
             None,
             {"sum"},
         )
-        rows = sorted(data.get(stat_id, []), key=lambda r: r["start"])
+        return sorted(data.get(stat_id, []), key=lambda r: r["start"])
+
+    rows: list = []
+    for _ in range(50):
+        await hass.async_block_till_done()
+        await get_instance(hass).async_block_till_done()
+        rows = await _read()
         if len(rows) >= expect:
             break
-    return [round(float(r["sum"]), 4) for r in rows]
+    # Always drain and re-read once more after the loop.  When repricing,
+    # len >= expect is immediately True (old rows already exist), so the loop
+    # breaks before the reprice write's executor job has necessarily completed.
+    # The extra drain guarantees any in-flight write is committed first.
+    await hass.async_block_till_done()
+    await get_instance(hass).async_block_till_done()
+    return [round(float(r["sum"]), 4) for r in await _read()]
 
 
 @pytest.mark.asyncio
