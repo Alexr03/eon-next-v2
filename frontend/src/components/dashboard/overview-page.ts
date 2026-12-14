@@ -113,12 +113,15 @@ class EonOverviewPage extends LitElement {
     const total = round2(usage + standing)
     const monthName = now.toLocaleDateString(locale, { month: 'long' })
     const daysIn = Math.max(elecSplit.days, gasSplit.days, now.getDate())
-    const perDay = daysIn > 0 ? round2(total / daysIn) : 0
+    // Use the same run-rate logic as projectMonth: divide usage by days that
+    // actually have readings (not calendar days) so the E.ON 1-2 day data lag
+    // doesn't dilute the figure. Standing charge is a fixed daily amount.
+    const usageDays = Math.max(elecSplit.usageDays, gasSplit.usageDays)
+    const standingPerDay = (elec?.standing_charge ?? 0) + (gas?.standing_charge ?? 0)
+    const perDay = usageDays > 0 ? round2(usage / usageDays + standingPerDay) : 0
     // Project from days that actually have usage (E.ON lags 1-2 days), not
     // calendar days - else early in a month the run-rate collapses to ~0 and
     // "vs last month" shows a wild drop. null until there's enough real data.
-    const usageDays = Math.max(elecSplit.usageDays, gasSplit.usageDays)
-    const standingPerDay = (elec?.standing_charge ?? 0) + (gas?.standing_charge ?? 0)
     const projection = projectMonth(usage, usageDays, standingPerDay, now)
 
     return html`
