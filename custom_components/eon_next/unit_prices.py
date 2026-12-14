@@ -79,11 +79,11 @@ def _tariff_code(agreement: dict[str, Any]) -> str:
 
 
 def _payment_method(
-    rates: list[dict[str, Any]], unit_rate: Any, now: datetime
+    rates: list[dict[str, Any]], unit_rate: Any, when: datetime
 ) -> str | None:
-    """Pick the payment method whose current rate matches the account's.
+    """Pick the payment method whose rate at ``when`` matches the account's.
 
-    The account's own tariff reports today's unit rate but not how the account
+    The account's own tariff reports the unit rate but not how the account
     pays, and pay-by-bill rates are higher than Direct Debit ones.
     """
     try:
@@ -94,7 +94,7 @@ def _payment_method(
         rate
         for rate in rates
         if rate.get("payment_method")
-        and _covers(_parse(rate.get("valid_from")), _parse(rate.get("valid_to")), now)
+        and _covers(_parse(rate.get("valid_from")), _parse(rate.get("valid_to")), when)
     ]
     if not current:
         return None
@@ -114,33 +114,35 @@ def build_prices(
     now: datetime,
 ) -> Prices:
     """Combine a meter point's agreements with its tariffs' price history."""
-    active = next(
-        (
-            agreement
-            for agreement in agreements
-            if _covers(
-                _parse(agreement.get("validFrom")), _parse(agreement.get("validTo")), now
-            )
-        ),
-        None,
-    )
-    if active is None:
-        return Prices([], [])
-    method = _payment_method(
-        unit_rates_by_tariff.get(_tariff_code(active), []),
-        (active.get("tariff") or {}).get("unitRate"),
-        now,
-    )
-    unit = _periods(agreements, unit_rates_by_tariff, method)
+    # Resolve the payment method per tariff code rather than globally from the
+    # active agreement.  When a new tariff publishes rates with payment_method=null
+    # (e.g. Smart Saver fixed-rate products), using that null as the global method
+    # would exclude every historical rate that carries an explicit payment method,
+    # making all pre-switch costs zero.  Resolving per agreement lets each tariff
+    # use the payment method that matched its own rates at the time.
+    methods: dict[str, str | None] = {}
+    for agreement in agreements:
+        code = _tariff_code(agreement)
+        if not code or code in methods:
+            continue
+        unit_rate = (agreement.get("tariff") or {}).get("unitRate")
+        agreed_to = _parse(agreement.get("validTo"))
+        # Use the latest known moment within the agreement as the reference so that
+        # a retired tariff's final rate is used for method detection.
+        ref_time = min(agreed_to, now) if agreed_to else now
+        methods[code] = _payment_method(
+            unit_rates_by_tariff.get(code, []), unit_rate, ref_time
+        )
+    unit = _periods(agreements, unit_rates_by_tariff, methods)
     if not unit:
         return Prices([], [])
-    return Prices(unit, _periods(agreements, standing_charges_by_tariff, method))
+    return Prices(unit, _periods(agreements, standing_charges_by_tariff, methods))
 
 
 def _periods(
     agreements: list[dict[str, Any]],
     rates_by_tariff: dict[str, list[dict[str, Any]]],
-    method: str | None,
+    methods: dict[str, str | None],
 ) -> list[PricePeriod]:
     """Clip each tariff's rates to its agreements, in pounds including VAT.
 
@@ -150,11 +152,13 @@ def _periods(
     """
     periods: list[PricePeriod] = []
     for agreement in agreements:
-        rates = rates_by_tariff.get(_tariff_code(agreement))
+        code = _tariff_code(agreement)
+        rates = rates_by_tariff.get(code)
         agreed_from = _parse(agreement.get("validFrom"))
         if not rates or agreed_from is None:
             continue
         agreed_to = _parse(agreement.get("validTo"))
+        method = methods.get(code)
         for rate in rates:
             if rate.get("payment_method") not in (method, None):
                 continue

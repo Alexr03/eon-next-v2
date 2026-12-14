@@ -167,6 +167,49 @@ def test_nothing_is_priced_when_the_rate_is_uncertain(agreement, rates) -> None:
     assert prices == Prices([], [])
 
 
+def test_historical_costs_are_priced_correctly_after_switching_to_payment_method_agnostic_tariff() -> None:
+    # Regression for issue #59: switching to a tariff whose public rates carry
+    # payment_method=null (e.g. Smart Saver fixed products) caused the global
+    # method to be None, which then excluded every historical rate with an
+    # explicit payment method, making all pre-switch costs £0.00.
+    old_tariff = "E-1R-NEXT_FLEX_VAR-C"
+    new_tariff = "E-1R-NEXT_SMART_SAVER_V57-C"
+
+    # Old variable tariff distinguishes payment methods.
+    old_rates = [
+        _rate("2024-01-01T00:00:00Z", None, 26.595, "DIRECT_DEBIT"),
+        _rate("2024-01-01T00:00:00Z", None, 28.089, "NON_DIRECT_DEBIT"),
+    ]
+    # New fixed tariff publishes a single rate with no payment-method distinction.
+    new_rates = [_rate(None, None, 9.4720, None)]
+
+    agreements = [
+        {
+            "validFrom": "2024-01-01T00:00:00Z",
+            "validTo": "2026-12-04T00:00:00Z",
+            "tariff": {"tariffCode": old_tariff, "unitRate": 26.595},
+        },
+        {
+            "validFrom": "2026-12-04T00:00:00Z",
+            "validTo": None,
+            "tariff": {"tariffCode": new_tariff, "unitRate": 9.472},
+        },
+    ]
+
+    prices = build_prices(
+        agreements,
+        {old_tariff: old_rates, new_tariff: new_rates},
+        {},
+        _NOW,
+    )
+
+    assert len(prices.unit) == 2
+    old_period = next(p for p in prices.unit if p.start == _utc(2024, 1, 1))
+    new_period = next(p for p in prices.unit if p.start == _utc(2026, 12, 4))
+    assert old_period.price == pytest.approx(0.26595)
+    assert new_period.price == pytest.approx(0.094720, rel=1e-4)
+
+
 def test_time_of_use_rates_are_priced_per_band() -> None:
     # The two daily bands are both kept; price_at resolves the one in force,
     # so overnight usage is priced at off-peak and daytime at peak.
