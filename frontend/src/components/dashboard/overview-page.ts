@@ -112,7 +112,6 @@ class EonOverviewPage extends LitElement {
     const standing = round2(elecSplit.standing + gasSplit.standing)
     const total = round2(usage + standing)
     const monthName = now.toLocaleDateString(locale, { month: 'long' })
-    const daysIn = Math.max(elecSplit.days, gasSplit.days, now.getDate())
     // Use the same run-rate logic as projectMonth: divide usage by days that
     // actually have readings (not calendar days) so the E.ON 1-2 day data lag
     // doesn't dilute the figure. Standing charge is a fixed daily amount.
@@ -135,7 +134,7 @@ class EonOverviewPage extends LitElement {
           })}
         </div>
 
-        ${this._renderHero(monthName, total, usage, standing, daysIn, perDay, projection)}
+        ${this._renderHero(monthName, total, usage, standing, usageDays, perDay, projection)}
         ${this._renderFuelCards(elec, elecSplit, gas, gasSplit)}
         ${this._renderTariffAndHealth(elec, gas)}
       </div>
@@ -147,7 +146,7 @@ class EonOverviewPage extends LitElement {
     total: number,
     usage: number,
     standing: number,
-    daysIn: number,
+    usageDays: number,
     perDay: number,
     projection: number | null
   ) {
@@ -164,7 +163,7 @@ class EonOverviewPage extends LitElement {
             </div>
             <div class="serif hero-total">${formatPounds(total)}</div>
             <div class="hero-sub">
-              ${daysIn} day${daysIn === 1 ? '' : 's'} in · about
+              ${usageDays} day${usageDays === 1 ? '' : 's'} of readings · about
               <b>${formatPounds(perDay)}</b> a day
             </div>
           </div>
