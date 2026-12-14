@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 This project is a fork of [monsagri/eon-next-v2](https://github.com/monsagri/eon-next-v2/) which it itself a fork of [madmachinations/eon-next-v2](https://github.com/madmachinations/eon-next-v2). Much appreciation to those who worked on all of this before us.
 
+## [2.7.1](https://github.com/TobySmithRM/eon-next-v2/compare/v2.7.0...v2.7.1) (2026-12-14)
+
+**Three bug fixes** — no new features, no breaking changes, no migration needed.
+
+### Historical costs go to £0.00 after switching to a fixed-rate tariff
+
+If you moved from a variable tariff (such as Next Flex) to a fixed-rate product like **Next Smart Saver**, your pre-switch electricity and gas costs would appear as £0.00 in the Energy Dashboard, even though the usage readings were correct.
+
+The cause: fixed-rate tariffs publish their rates without a payment-method label (Direct Debit, pay-on-bill, etc.), and the integration was applying that "no label" rule globally to your entire history, silently excluding all historical Direct Debit rates.
+
+The fix resolves the payment method separately for each tariff agreement — your Smart Saver period uses its single rate directly, and your historical Next Flex period still picks the correct Direct Debit rate. No manual backfill is needed: on the next HA restart after updating, the integration automatically reprices all stored consumption.
+
+Thanks to [@nyitrai87](https://github.com/nyitrai87) for the detailed report and exact API payloads that made this straightforward to diagnose.
+
+### "Per day" figure in the overview card was understated
+
+The **"about £X a day"** line under the month-to-date total was dividing by calendar days, but E.ON's usage data typically lags 1–2 days. So on day 14 of the month with only 11 days of confirmed readings, the figure was based on 11 days of usage spread over 14 — reading lower than your real daily rate.
+
+The figure now uses the same run-rate logic as the month projection: usage is averaged over confirmed reading days, with the daily standing charge added separately.
+
+### "X days in" relabelled to "X days of readings"
+
+Alongside the per-day rate fix, the label now reads **"X days of readings"** and counts only the days E.ON has confirmed data for — making clear that the figures reflect actual readings, not the full calendar span.
+
+
 ## [2.7.0](https://github.com/TobySmithRM/eon-next-v2/compare/v2.6.0...v2.7.0) (2026-12-11)
 
 
