@@ -1019,3 +1019,90 @@ class TestReconcileFrontend:
         # Panel should NOT be unregistered
         mock_unregister.assert_not_called()
         mock_register.assert_called()
+
+
+class TestHalfHourlyConsumption:
+    """Tests for the on-demand ``eon_next/half_hourly_consumption`` command."""
+
+    @pytest.mark.asyncio
+    async def test_returns_only_the_requested_local_days_slots(
+        self,
+        hass: HomeAssistant,
+        enable_custom_integrations: None,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        del enable_custom_integrations
+        day = datetime.date(2026, 6, 10)
+        midnight = dt_util.start_of_local_day(day)
+
+        def slot(offset_minutes: int, kwh: float, minutes: int = 30) -> dict[str, Any]:
+            start = dt_util.as_utc(midnight + datetime.timedelta(minutes=offset_minutes))
+            return {
+                "interval_start": start.isoformat(),
+                "interval_end": (start + datetime.timedelta(minutes=minutes)).isoformat(),
+                "consumption": kwh,
+            }
+
+        fake_api = FakeApi()
+        fake_api._consumption_result = {
+            "results": [
+                slot(30, 0.2),  # newest-first, as the API returns them
+                slot(0, 0.1),
+                slot(-30, 9.0),  # previous day's last slot (the widened window)
+                slot(0, 5.0, minutes=1440),  # a daily bucket is not a slot
+                {"interval_start": "garbage", "consumption": 1.0},
+            ]
+        }
+        _patch_integration(monkeypatch, fake_api)
+        entry = _mock_entry()
+        await _setup_entry(hass, entry)
+        entry.runtime_data.coordinator.async_set_updated_data(_electricity_meter_data())
+
+        from custom_components.eon_next.websocket import ws_half_hourly_consumption
+
+        connection = MagicMock()
+        ws_half_hourly_consumption(
+            hass,
+            connection,
+            {
+                "id": 20,
+                "type": "eon_next/half_hourly_consumption",
+                "meter_serial": "E123",
+                "date": day,
+            },
+        )
+        await hass.async_block_till_done()
+
+        result = connection.send_result.call_args[0][1]
+        assert result["date"] == "2026-06-10"
+        assert [s["consumption"] for s in result["slots"]] == [0.1, 0.2]
+        assert result["slots"][0]["start"] == midnight.isoformat()
+
+    @pytest.mark.asyncio
+    async def test_unknown_meter_is_an_error(
+        self,
+        hass: HomeAssistant,
+        enable_custom_integrations: None,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        del enable_custom_integrations
+        _patch_integration(monkeypatch, FakeApi())
+        await _setup_entry(hass, _mock_entry())
+
+        from custom_components.eon_next.websocket import ws_half_hourly_consumption
+
+        connection = MagicMock()
+        ws_half_hourly_consumption(
+            hass,
+            connection,
+            {
+                "id": 21,
+                "type": "eon_next/half_hourly_consumption",
+                "meter_serial": "NOPE",
+                "date": datetime.date(2026, 6, 10),
+            },
+        )
+        await hass.async_block_till_done()
+
+        connection.send_error.assert_called_once()
+        assert connection.send_error.call_args[0][1] == "not_found"

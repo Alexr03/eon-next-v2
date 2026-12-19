@@ -14,6 +14,7 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, INTEGRATION_VERSION
@@ -28,6 +29,8 @@ from .schemas import (
     EvChargerSummary,
     EvScheduleResponse,
     EvScheduleSlot,
+    HalfHourlyConsumptionResponse,
+    HalfHourlySlot,
     MeterSummary,
     VersionResponse,
 )
@@ -71,6 +74,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_version)
     websocket_api.async_register_command(hass, ws_dashboard_summary)
     websocket_api.async_register_command(hass, ws_consumption_history)
+    websocket_api.async_register_command(hass, ws_half_hourly_consumption)
     websocket_api.async_register_command(hass, ws_ev_schedule)
     websocket_api.async_register_command(hass, ws_backfill_status)
 
@@ -486,6 +490,77 @@ async def _entries_from_rest(
         )
 
     return entries
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage]
+    {  # pyright: ignore[reportArgumentType]
+        vol.Required("type"): "eon_next/half_hourly_consumption",
+        vol.Required("meter_serial"): str,
+        vol.Required("date"): cv.date,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_half_hourly_consumption(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Return one local day's half-hourly consumption, fetched from E.ON."""
+    meter_serial: str = msg["meter_serial"]
+    day: date = msg["date"]
+
+    meter_info = _find_meter_info(hass, meter_serial)
+    if meter_info is None:
+        connection.send_error(msg["id"], "not_found", "Unknown meter")
+        return
+
+    try:
+        # The endpoint omits the bucket starting exactly at period_from, so
+        # ask from a day earlier and keep only the wanted local day.
+        result = await meter_info["api"].async_get_consumption(
+            meter_info["type"],
+            meter_info["supply_point_id"],
+            meter_serial,
+            group_by=None,
+            page_size=150,  # two days of slots, plus a 25-hour DST day
+            period_from=_utc_boundary_iso(day - timedelta(days=1)),
+            period_to=_utc_boundary_iso(day + timedelta(days=1)),
+        )
+    except EonNextAuthError:
+        connection.send_error(msg["id"], "auth_failed", "E.ON rejected the login")
+        return
+    except Exception as err:  # pylint: disable=broad-except
+        _LOGGER.debug("Half-hourly fetch failed for meter %s: %s", meter_serial, err)
+        connection.send_error(msg["id"], "fetch_failed", "Could not reach E.ON")
+        return
+
+    slots: list[HalfHourlySlot] = []
+    for item in (result or {}).get("results") or []:
+        start = dt_util.parse_datetime(str(item.get("interval_start") or ""))
+        end = dt_util.parse_datetime(str(item.get("interval_end") or ""))
+        try:
+            value = float(item.get("consumption"))
+        except (TypeError, ValueError):
+            continue
+        if start is None or dt_util.as_local(start).date() != day:
+            continue
+        # Older history comes back as daily buckets; those are not slots.
+        if end is not None and (end - start) > timedelta(minutes=31):
+            continue
+        slots.append(
+            HalfHourlySlot(
+                start=dt_util.as_local(start).isoformat(),
+                consumption=round(value, 3),
+            )
+        )
+    slots.sort(key=lambda slot: slot.start)
+
+    connection.send_result(
+        msg["id"],
+        dataclasses.asdict(
+            HalfHourlyConsumptionResponse(date=day.isoformat(), slots=slots)
+        ),
+    )
 
 
 @websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage]

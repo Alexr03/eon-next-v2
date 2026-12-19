@@ -72,6 +72,16 @@ export interface ConsumptionHistoryResponse {
   entries: ConsumptionHistoryEntry[]
 }
 
+export interface HalfHourlySlot {
+  start: string
+  consumption: number
+}
+
+export interface HalfHourlyConsumptionResponse {
+  date: string
+  slots: HalfHourlySlot[]
+}
+
 export interface EvScheduleSlot {
   start: string
   end: string

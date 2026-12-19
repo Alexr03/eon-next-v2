@@ -223,6 +223,16 @@ function createMockHass() {
           return simulateEmpty
             ? { entries: [] }
             : historyFor(msg.meter_serial, msg.days ?? 7)
+        case 'eon_next/half_hourly_consumption':
+          return {
+            date: msg.date,
+            slots: simulateEmpty
+              ? []
+              : Array.from({ length: 48 }, (_, i) => ({
+                  start: `${msg.date}T${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}:00+00:00`,
+                  consumption: +(0.3 + 0.6 * Math.abs(Math.sin(i / 6))).toFixed(3)
+                }))
+          }
         case 'eon_next/backfill_status':
           return FIXTURES.backfill
         case 'eon_next/ev_schedule':

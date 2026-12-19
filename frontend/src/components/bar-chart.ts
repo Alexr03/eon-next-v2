@@ -31,6 +31,8 @@ class EonBarChart extends LitElement {
   @property() yLabel = ''
   @property() y2Label = ''
   @property({ type: Boolean }) darkMode = false
+  /** Decimal places for non-cost tooltip values. */
+  @property({ type: Number }) decimals = 1
 
   private _chart: Chart | null = null
 
@@ -158,7 +160,7 @@ class EonBarChart extends LitElement {
                 if (label.includes('£') || label.toLowerCase().includes('cost')) {
                   return `${label}: £${val.toFixed(2)}`
                 }
-                return `${label}: ${val.toFixed(1)}`
+                return `${label}: ${val.toFixed(this.decimals)}`
               }
             }
           }

@@ -21,6 +21,7 @@ import {
 } from '../../utils/dashboard-data'
 import '../range-picker'
 import './stacked-bar-chart'
+import './halfhour-usage-card'
 
 import tokens from '../../styles/dashboard-tokens.css'
 import shared from '../../styles/dashboard-shared.css'
@@ -147,6 +148,11 @@ class EonMeterDetailPage extends LitElement {
       <div class="page">
         ${this._renderHeader(fuel)}
         ${this._renderChartCard(kind, this._memoBars, fuel, standingPence)}
+        <eon-halfhour-usage-card
+          .hass=${this.hass}
+          .meter=${this.meter}
+          .refreshToken=${this.refreshToken}
+        ></eon-halfhour-usage-card>
         ${this._renderSplitSummary()} ${this._renderStats(standingPence)}
         ${this._renderReadingStrip(kind)}
       </div>
