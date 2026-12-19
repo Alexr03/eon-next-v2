@@ -18,6 +18,7 @@ from .const import (
     CONF_BACKFILL_DELAY_SECONDS,
     CONF_BACKFILL_ENABLED,
     CONF_BACKFILL_INCLUDE_ELECTRICITY,
+    CONF_BACKFILL_HALF_HOURLY,
     CONF_BACKFILL_INCLUDE_GAS,
     CONF_BACKFILL_LOOKBACK_DAYS,
     CONF_BACKFILL_REBUILD_STATISTICS,
@@ -35,6 +36,7 @@ from .const import (
     DEFAULT_BACKFILL_DELAY_SECONDS,
     DEFAULT_BACKFILL_ENABLED,
     DEFAULT_BACKFILL_INCLUDE_ELECTRICITY,
+    DEFAULT_BACKFILL_HALF_HOURLY,
     DEFAULT_BACKFILL_INCLUDE_GAS,
     DEFAULT_BACKFILL_LOOKBACK_DAYS,
     DEFAULT_BACKFILL_REBUILD_STATISTICS,
@@ -247,6 +249,13 @@ class EonNextOptionsFlow(config_entries.OptionsFlow):
                         default=options.get(
                             CONF_BACKFILL_INCLUDE_GAS,
                             DEFAULT_BACKFILL_INCLUDE_GAS,
+                        ),
+                    ): bool,
+                    vol.Required(
+                        CONF_BACKFILL_HALF_HOURLY,
+                        default=options.get(
+                            CONF_BACKFILL_HALF_HOURLY,
+                            DEFAULT_BACKFILL_HALF_HOURLY,
                         ),
                     ): bool,
                     vol.Required(

@@ -40,6 +40,7 @@
                     "backfill_rebuild_statistics": "Clear and rebuild statistics before backfill (recommended for full history)",
                     "backfill_include_electricity": "Backfill electricity meters",
                     "backfill_include_gas": "Backfill gas meters",
+                    "backfill_half_hourly": "Backfill at half-hourly resolution on flat-rate tariffs too (more API requests)",
                     "backfill_lookback_days": "History lookback window (days)",
                     "backfill_chunk_days": "Days fetched per backfill request",
                     "backfill_requests_per_run": "Backfill requests per run",
