@@ -15,6 +15,7 @@ from custom_components.eon_next.const import (
     CONF_BACKFILL_DELAY_SECONDS,
     CONF_BACKFILL_ENABLED,
     CONF_BACKFILL_INCLUDE_ELECTRICITY,
+    CONF_BACKFILL_HALF_HOURLY,
     CONF_BACKFILL_INCLUDE_GAS,
     CONF_BACKFILL_LOOKBACK_DAYS,
     CONF_BACKFILL_REBUILD_STATISTICS,
@@ -392,6 +393,31 @@ async def test_flat_rate_meter_backfilled_daily(monkeypatch) -> None:
     import_mock.assert_awaited_once()
     assert import_mock.await_args.kwargs["daily_granularity"] is True
     assert import_mock.await_args.kwargs["supersede_daily_buckets"] is False
+
+
+@pytest.mark.asyncio
+async def test_flat_rate_meter_backfilled_half_hourly_when_opted_in(monkeypatch) -> None:
+    """The half-hourly option overrides the tariff: flat-rate goes half-hourly."""
+    meter = _meter("m1", "electricity")
+    manager = _tou_manager(meter, is_tou=False)
+    manager.entry.options[CONF_BACKFILL_HALF_HOURLY] = True
+    manager.api.async_get_consumption = AsyncMock(  # type: ignore[attr-defined]
+        return_value={"results": _half_hourly_entries()}
+    )
+    import_mock = AsyncMock()
+    monkeypatch.setattr(
+        backfill_module, "async_import_historical_statistics", import_mock
+    )
+    monkeypatch.setattr(
+        backfill_module.dt_util, "now", lambda: _REF_DT.replace(hour=12)
+    )
+
+    await manager._run_backfill_cycle()
+
+    assert manager.api.async_get_consumption.await_args.kwargs["group_by"] is None
+    import_mock.assert_awaited_once()
+    assert import_mock.await_args.kwargs["daily_granularity"] is False
+    assert import_mock.await_args.kwargs["supersede_daily_buckets"] is True
 
 
 @pytest.mark.asyncio

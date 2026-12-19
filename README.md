@@ -246,7 +246,7 @@ The two importers split the timeline so they never double‑count: the live refr
 - To force a true full‑history rebuild, enable the option to clear/rebuild existing Eon statistics first.
 - Backfill runs **alongside** live 30‑minute imports rather than suspending them: each historical chunk is spliced into the existing statistics and later cumulative sums are recomputed, so current‑day Energy Dashboard data keeps updating while history fills in.
 - **Per‑fuel control.** Electricity and gas each have their own "Backfill … meters" switch (both on by default). Turning one off leaves that fuel's statistics completely untouched. To **re‑run just one fuel** — for example to rebuild gas after the m³→kWh fix without disturbing electricity — turn that fuel **off, save, then on again**: re‑including a fuel resets only its meters, so it re‑clears (if rebuild is on) and re‑imports that fuel alone.
-- **Resolution is tariff‑driven.** Meters on a **time‑of‑use** tariff (e.g. NEXT Drive) are backfilled at **half‑hourly** resolution so historic days can be split into off‑peak vs peak; **flat‑rate** meters are backfilled as cheaper daily totals. Where E.ON holds no half‑hourly data for an older period, a time‑of‑use meter falls back to daily for those days automatically. There is no separate switch — this follows the meter's tariff.
+- **Resolution is tariff‑driven.** Meters on a **time‑of‑use** tariff (e.g. NEXT Drive) are backfilled at **half‑hourly** resolution so historic days can be split into off‑peak vs peak; **flat‑rate** meters are backfilled as cheaper daily totals. Where E.ON holds no half‑hourly data for an older period, a time‑of‑use meter falls back to daily for those days automatically. To get half‑hourly history on a **flat‑rate** tariff as well, turn on **Backfill at half‑hourly resolution on flat‑rate tariffs too**: every meter is then fetched half‑hourly (at most 30 days per request), with the same automatic daily fallback. If a daily backfill has already run, re‑run it afterwards (see *Per‑fuel control*) — the half‑hourly import replaces the daily totals it finds.
 
 Conservative defaults:
 
@@ -255,6 +255,7 @@ Conservative defaults:
 | Backfill enabled | off |
 | Backfill electricity meters | on |
 | Backfill gas meters | on |
+| Half‑hourly on flat‑rate tariffs | off |
 | Lookback | `3650` days |
 | Chunk size | `1` day per request |
 | Requests per run | `1` |

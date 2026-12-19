@@ -19,6 +19,7 @@ from .const import (
     CONF_BACKFILL_DELAY_SECONDS,
     CONF_BACKFILL_ENABLED,
     CONF_BACKFILL_INCLUDE_ELECTRICITY,
+    CONF_BACKFILL_HALF_HOURLY,
     CONF_BACKFILL_INCLUDE_GAS,
     CONF_BACKFILL_LOOKBACK_DAYS,
     CONF_BACKFILL_REBUILD_STATISTICS,
@@ -28,6 +29,7 @@ from .const import (
     DEFAULT_BACKFILL_DELAY_SECONDS,
     DEFAULT_BACKFILL_ENABLED,
     DEFAULT_BACKFILL_INCLUDE_ELECTRICITY,
+    DEFAULT_BACKFILL_HALF_HOURLY,
     DEFAULT_BACKFILL_INCLUDE_GAS,
     DEFAULT_BACKFILL_LOOKBACK_DAYS,
     DEFAULT_BACKFILL_REBUILD_STATISTICS,
@@ -217,6 +219,13 @@ class EonNextBackfillManager:
         return bool(
             self.entry.options.get(
                 CONF_BACKFILL_INCLUDE_GAS, DEFAULT_BACKFILL_INCLUDE_GAS
+            )
+        )
+
+    def _backfill_half_hourly(self) -> bool:
+        return bool(
+            self.entry.options.get(
+                CONF_BACKFILL_HALF_HOURLY, DEFAULT_BACKFILL_HALF_HOURLY
             )
         )
 
@@ -690,8 +699,9 @@ class EonNextBackfillManager:
                 # Time-of-use meters are fetched half-hourly so historic days
                 # can be split into peak/off-peak; the chunk span is capped to
                 # keep the half-hourly page_size under E.ON's limit.  Flat-rate
-                # meters stay on cheaper daily buckets.
-                is_tou = self._meter_is_tou(meter)
+                # meters stay on cheaper daily buckets unless the user opted
+                # into half-hourly history for every meter.
+                is_tou = self._backfill_half_hourly() or self._meter_is_tou(meter)
                 span = (
                     min(chunk_days, BACKFILL_HH_MAX_CHUNK_DAYS) if is_tou else chunk_days
                 )
