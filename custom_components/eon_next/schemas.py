@@ -92,6 +92,28 @@ class ConsumptionHistoryResponse:
 
 
 @dataclass
+class HalfHourlySlot:
+    """One half-hour of consumption."""
+
+    start: str
+    consumption: float
+
+
+@dataclass
+class HalfHourlyConsumptionResponse:
+    """Response from ``eon_next/half_hourly_consumption``.
+
+    This command accepts ``meter_serial`` (str) and ``date`` (local
+    ``YYYY-MM-DD``) as request parameters and fetches that day's half-hourly
+    slots from E.ON on demand: Home Assistant statistics are hourly at best,
+    so sub-hourly detail is not stored locally.
+    """
+
+    date: str
+    slots: list[HalfHourlySlot]
+
+
+@dataclass
 class EvScheduleSlot:
     """A single charge slot in the EV schedule."""
 
@@ -153,5 +175,6 @@ WS_COMMANDS: dict[str, type] = {
 # callers live in ``frontend/src/api.ts``.
 WS_EXTRA_RESPONSE_TYPES: list[type] = [
     ConsumptionHistoryResponse,
+    HalfHourlyConsumptionResponse,
     EvScheduleResponse,
 ]

@@ -1,0 +1,42 @@
+.day-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nav-btn {
+  all: unset;
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+  text-align: center;
+  line-height: 28px;
+  font-size: 18px;
+  border: 1px solid var(--eon-divider);
+  border-radius: 8px;
+  color: var(--eon-text-secondary);
+}
+
+.nav-btn:hover:not([disabled]) {
+  background: var(--eon-divider);
+}
+
+.nav-btn:focus-visible {
+  outline: 2px solid var(--eon-primary);
+  outline-offset: -2px;
+}
+
+.nav-btn[disabled] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.day-input {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 8px;
+  border: 1px solid var(--eon-divider);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}

@@ -20,6 +20,8 @@ export {
 export type {
   ConsumptionHistoryEntry,
   ConsumptionHistoryResponse,
+  HalfHourlySlot,
+  HalfHourlyConsumptionResponse,
   EvScheduleSlot,
   EvScheduleResponse,
   BackfillMeterProgress,
@@ -27,7 +29,11 @@ export type {
 } from './api.generated'
 
 import type { HomeAssistant } from './types'
-import type { ConsumptionHistoryResponse, EvScheduleResponse } from './api.generated'
+import type {
+  ConsumptionHistoryResponse,
+  EvScheduleResponse,
+  HalfHourlyConsumptionResponse
+} from './api.generated'
 
 // --- Consumption history (parameterized command) -------------------------
 
@@ -40,6 +46,20 @@ export async function getConsumptionHistory(
     type: 'eon_next/consumption_history',
     meter_serial: meterSerial,
     days
+  })
+}
+
+// --- Half-hourly consumption for one day (parameterized command) ---------
+
+export async function getHalfHourlyConsumption(
+  hass: HomeAssistant,
+  meterSerial: string,
+  date: string
+): Promise<HalfHourlyConsumptionResponse> {
+  return hass.callWS<HalfHourlyConsumptionResponse>({
+    type: 'eon_next/half_hourly_consumption',
+    meter_serial: meterSerial,
+    date
   })
 }
 
